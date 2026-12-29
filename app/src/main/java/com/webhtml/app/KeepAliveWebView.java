@@ -7,8 +7,6 @@ import android.webkit.WebView;
 
 public class KeepAliveWebView extends WebView {
 
-    private boolean backgroundActive = false;
-
     public KeepAliveWebView(Context context) {
         super(context);
     }
@@ -21,27 +19,15 @@ public class KeepAliveWebView extends WebView {
         super(context, attrs, defStyleAttr);
     }
 
-    public void setBackgroundActive(boolean active) {
-        this.backgroundActive = active;
-        if (!active) {
-            super.onWindowVisibilityChanged(getVisibility());
-        }
-    }
-
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
-        if (backgroundActive) {
-            super.onWindowVisibilityChanged(View.VISIBLE);
-        } else {
-            super.onWindowVisibilityChanged(visibility);
-        }
+        // Namerno ignorišemo poziv sistema i uvek mu prosleđujemo da je vidljiv (View.VISIBLE)
+        super.onWindowVisibilityChanged(View.VISIBLE);
     }
 
     @Override
     public boolean isShown() {
-        if (backgroundActive) {
-            return true;
-        }
-        return super.isShown();
+        // Lažiramo sistem da je WebView uvek nacrtan i prisutan na ekranu
+        return true;
     }
 }
