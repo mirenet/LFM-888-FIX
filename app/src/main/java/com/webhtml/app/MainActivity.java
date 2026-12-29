@@ -822,67 +822,46 @@ public class MainActivity extends AppCompatActivity {
         return list;
     }
 
-   private void clearTransientScreenKeepOn() {
-   if (!screenOn) {
-   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    }
-   }
-    
     @Override
     protected void onStop() {
-    super.onStop();
+        super.onStop();
 
-    if (background && !isFinishing()) {
-        if (webView instanceof KeepAliveWebView) {
-            ((KeepAliveWebView) webView).setBackgroundActive(true);
+        if (background && !isFinishing()) {
+            try {
+                Intent serviceIntent = new Intent(this, MediaService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+            } catch (Exception ignored) {}
         }
-        if (overlayWebView instanceof KeepAliveWebView) {
-            ((KeepAliveWebView) overlayWebView).setBackgroundActive(true);
-        }
+    }
 
-        try {
-            Intent serviceIntent = new Intent(this, MediaService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
-            }
-        } catch (Exception ignored) {}
-      }
-   }
-    
     @Override
     protected void onPause() {
-    super.onPause();
-    clearTransientScreenKeepOn();
-    if (webView != null) {
-        if (!background) {
-            webView.onPause();
+        super.onPause();
+        if (webView != null) {
+            if (!background) {
+                webView.onPause();
+            }
+        }
+        if (overlayWebView != null) overlayWebView.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+        if (overlayWebView != null) overlayWebView.onResume();
+
+        if (background) {
+            try {
+                Intent serviceIntent = new Intent(this, MediaService.class);
+                stopService(serviceIntent);
+            } catch (Exception ignored) {}
         }
     }
-    if (overlayWebView != null) overlayWebView.onPause();
-  }
-
-   @Override
-   protected void onResume() {
-   super.onResume();
-   clearTransientScreenKeepOn();
-   if (webView instanceof KeepAliveWebView) {
-   ((KeepAliveWebView) webView).setBackgroundActive(false);
-    }
-    if (overlayWebView instanceof KeepAliveWebView) {
-        ((KeepAliveWebView) overlayWebView).setBackgroundActive(false);
-    }
-    if (webView != null) webView.onResume();
-    if (overlayWebView != null) overlayWebView.onResume();
-
-    if (background) {
-        try {
-            Intent serviceIntent = new Intent(this, MediaService.class);
-            stopService(serviceIntent);
-        } catch (Exception ignored) {}
-      }
-   }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
