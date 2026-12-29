@@ -85,26 +85,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void clearTransientScreenKeepOn() {
-        if (!screenOn) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
-    }
-
-    public void releaseScreenKeepOnWithoutPause() {
-        runOnUiThread(() -> {
-            if (!screenOn) {
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            }
-            if (webView != null) {
-                webView.setKeepScreenOn(false);
-            }
-            if (overlayWebView != null) {
-                overlayWebView.setKeepScreenOn(false);
-            }
-        });
-    }
-
     @SuppressLint({"SetJavaScriptEnabled", "QueryPermissionsNeeded"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -256,13 +236,6 @@ public class MainActivity extends AppCompatActivity {
 
         webView.addJavascriptInterface(downloadHelper, "AndroidBridge");
         webView.addJavascriptInterface(new ConfigSaverInterface(this), "AndroidBridgeSaver");
-        webView.addJavascriptInterface(new Object() {
-            @Keep
-            @JavascriptInterface
-            public void releaseScreenKeepOn() {
-                releaseScreenKeepOnWithoutPause();
-            }
-        }, "AndroidScreenBridge");
 
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
@@ -427,57 +400,6 @@ public class MainActivity extends AppCompatActivity {
 
                         view.evaluateJavascript(antiPauseJs, null);
                     }
-
-                    String autoReleaseJs =
-                            "(function() {" +
-                            "  if (window.__autoMediaReleaseInstalled) return;" +
-                            "  window.__autoMediaReleaseInstalled = true;" +
-                            "  var wasActive = false;" +
-                            "  function hasPlayingMedia() {" +
-                            "    var els = document.querySelectorAll('video, audio');" +
-                            "    for (var i = 0; i < els.length; i++) {" +
-                            "      if (!els[i].paused && !els[i].ended && els[i].readyState >= 2) return true;" +
-                            "    }" +
-                            "    return false;" +
-                            "  }" +
-                            "  function hasVideoIframe() {" +
-                            "    var frames = document.querySelectorAll('iframe');" +
-                            "    for (var i = 0; i < frames.length; i++) {" +
-                            "      var src = (frames[i].getAttribute('src') || '').toLowerCase();" +
-                            "      if (src.indexOf('youtube') !== -1 || src.indexOf('vimeo') !== -1 || src.indexOf('player') !== -1 || src.indexOf('embed') !== -1 || src.indexOf('video') !== -1) {" +
-                            "        return true;" +
-                            "      }" +
-                            "    }" +
-                            "    return false;" +
-                            "  }" +
-                            "  function notifyRelease() {" +
-                            "    if (window.AndroidScreenBridge && typeof window.AndroidScreenBridge.releaseScreenKeepOn === 'function') {" +
-                            "      try { window.AndroidScreenBridge.releaseScreenKeepOn(); } catch (e) {}" +
-                            "    }" +
-                            "  }" +
-                            "  function checkState() {" +
-                            "    var playing = hasPlayingMedia();" +
-                            "    var frame = hasVideoIframe();" +
-                            "    if (playing || frame) {" +
-                            "      wasActive = true;" +
-                            "      return;" +
-                            "    }" +
-                            "    if (wasActive) {" +
-                            "      wasActive = false;" +
-                            "      notifyRelease();" +
-                            "    }" +
-                            "  }" +
-                            "  document.addEventListener('play', checkState, true);" +
-                            "  document.addEventListener('playing', checkState, true);" +
-                            "  document.addEventListener('pause', checkState, true);" +
-                            "  document.addEventListener('ended', checkState, true);" +
-                            "  if (document.documentElement) {" +
-                            "    new MutationObserver(checkState).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });" +
-                            "  }" +
-                            "  setInterval(checkState, 1500);" +
-                            "})();";
-
-                    view.evaluateJavascript(autoReleaseJs, null);
                 }
             }
 
@@ -517,8 +439,8 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public Bitmap getDefaultVideoPoster() {
-                return BitmapFactory.decodeResource(getResources(), R.drawable.video);
-            }
+            return BitmapFactory.decodeResource(getResources(), R.drawable.video);
+            } // hide webview video placeholder image
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -900,48 +822,67 @@ public class MainActivity extends AppCompatActivity {
         return list;
     }
 
+   private void clearTransientScreenKeepOn() {
+   if (!screenOn) {
+   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+   }
+    
     @Override
     protected void onStop() {
-        super.onStop();
+    super.onStop();
 
-        if (background && !isFinishing()) {
-            try {
-                Intent serviceIntent = new Intent(this, MediaService.class);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(serviceIntent);
-                } else {
-                    startService(serviceIntent);
-                }
-            } catch (Exception ignored) {}
+    if (background && !isFinishing()) {
+        if (webView instanceof KeepAliveWebView) {
+            ((KeepAliveWebView) webView).setBackgroundActive(true);
         }
-    }
+        if (overlayWebView instanceof KeepAliveWebView) {
+            ((KeepAliveWebView) overlayWebView).setBackgroundActive(true);
+        }
 
+        try {
+            Intent serviceIntent = new Intent(this, MediaService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+        } catch (Exception ignored) {}
+      }
+   }
+    
     @Override
     protected void onPause() {
-        super.onPause();
-        clearTransientScreenKeepOn();
-        if (webView != null) {
-            if (!background) {
-                webView.onPause();
-            }
-        }
-        if (overlayWebView != null) overlayWebView.onPause();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        clearTransientScreenKeepOn();
-        if (webView != null) webView.onResume();
-        if (overlayWebView != null) overlayWebView.onResume();
-
-        if (background) {
-            try {
-                Intent serviceIntent = new Intent(this, MediaService.class);
-                stopService(serviceIntent);
-            } catch (Exception ignored) {}
+    super.onPause();
+    clearTransientScreenKeepOn();
+    if (webView != null) {
+        if (!background) {
+            webView.onPause();
         }
     }
+    if (overlayWebView != null) overlayWebView.onPause();
+  }
+
+   @Override
+   protected void onResume() {
+   super.onResume();
+   clearTransientScreenKeepOn();
+   if (webView instanceof KeepAliveWebView) {
+   ((KeepAliveWebView) webView).setBackgroundActive(false);
+    }
+    if (overlayWebView instanceof KeepAliveWebView) {
+        ((KeepAliveWebView) overlayWebView).setBackgroundActive(false);
+    }
+    if (webView != null) webView.onResume();
+    if (overlayWebView != null) overlayWebView.onResume();
+
+    if (background) {
+        try {
+            Intent serviceIntent = new Intent(this, MediaService.class);
+            stopService(serviceIntent);
+        } catch (Exception ignored) {}
+      }
+   }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
