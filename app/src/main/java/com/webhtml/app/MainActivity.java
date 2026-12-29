@@ -72,6 +72,25 @@ public class MainActivity extends AppCompatActivity {
     private final static int LOCATION_PERMISSION_REQUEST_CODE = 100;
     private final static int MEDIA_PERMISSION_REQUEST_CODE = 101;
 
+
+
+
+
+    
+private final Handler audioCheckHandler = new Handler(Looper.getMainLooper());
+private final Runnable audioCheckRunnable = new Runnable() {
+    @Override
+    public void run() {
+        clearScreenKeepOnWhenAudioStops();
+        audioCheckHandler.postDelayed(this, 2000);
+    }
+};
+
+
+
+
+
+    
     private String pendingGeolocationOrigin;
     private GeolocationPermissions.Callback pendingGeolocationCallback;
     private PermissionRequest pendingPermissionRequest;
@@ -838,7 +857,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    @Override
+    /*@Override
     protected void onPause() {
         super.onPause();
         if (webView != null) {
@@ -861,7 +880,56 @@ public class MainActivity extends AppCompatActivity {
                 stopService(serviceIntent);
             } catch (Exception ignored) {}
         }
+    }*/
+
+
+private void clearScreenKeepOnWhenAudioStops() {
+    AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+    boolean audioPlaying = audioManager != null && audioManager.isMusicActive();
+
+    if (!audioPlaying && !screenOn) {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
+}
+    
+
+@Override
+    protected void onPause() {
+        audioCheckHandler.removeCallbacks(audioCheckRunnable);
+        if (!screenOn) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+
+        super.onPause();
+        if (webView != null) {
+            if (!background) {
+                webView.onPause();
+            }
+        }
+        if (overlayWebView != null) overlayWebView.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+        if (overlayWebView != null) overlayWebView.onResume();
+
+        if (background) {
+            try {
+                Intent serviceIntent = new Intent(this, MediaService.class);
+                stopService(serviceIntent);
+            } catch (Exception ignored) {}
+        }
+
+        if (!screenOn) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        audioCheckHandler.removeCallbacks(audioCheckRunnable);
+        audioCheckHandler.postDelayed(audioCheckRunnable, 2000);
+    }
+
+    
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
