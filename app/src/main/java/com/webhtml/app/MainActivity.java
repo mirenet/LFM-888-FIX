@@ -838,9 +838,16 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void clearTransientScreenKeepOn() {
+        if (!screenOn) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        clearTransientScreenKeepOn();
         if (webView != null) {
             if (!background) {
                 webView.onPause();
@@ -852,6 +859,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        clearTransientScreenKeepOn();
         if (webView != null) webView.onResume();
         if (overlayWebView != null) overlayWebView.onResume();
 
