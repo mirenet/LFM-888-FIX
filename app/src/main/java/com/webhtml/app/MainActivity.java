@@ -50,9 +50,10 @@ import java.util.regex.Pattern;
 
 
 
-import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
+
+
 
 
 
@@ -87,19 +88,34 @@ public class MainActivity extends AppCompatActivity {
 
 
 
+
+
     
-private final Handler audioCheckHandler = new Handler(Looper.getMainLooper());
-private final Runnable audioCheckRunnable = new Runnable() {
+    
+
+    
+private final Handler screenKeepOnHandler = new Handler(Looper.getMainLooper());
+private final Runnable screenKeepOnRunnable = new Runnable() {
     @Override
     public void run() {
-        clearScreenKeepOnWhenAudioStops();
-        audioCheckHandler.postDelayed(this, 2000);
+        clearStuckScreenKeepOn();
+        screenKeepOnHandler.postDelayed(this, 2000);
     }
 };
 
+private void clearStuckScreenKeepOn() {
+    if (!screenOn) {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+}
 
 
 
+
+
+
+
+    
 
     
     private String pendingGeolocationOrigin;
@@ -894,51 +910,37 @@ private final Runnable audioCheckRunnable = new Runnable() {
     }*/
 
 
-private void clearScreenKeepOnWhenAudioStops() {
-    AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-    boolean audioPlaying = audioManager != null && audioManager.isMusicActive();
+@Override
+protected void onPause() {
+    screenKeepOnHandler.removeCallbacks(screenKeepOnRunnable);
+    clearStuckScreenKeepOn();
 
-    if (!audioPlaying && !screenOn) {
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    super.onPause();
+    if (webView != null) {
+        if (!background) {
+            webView.onPause();
+        }
     }
+    if (overlayWebView != null) overlayWebView.onPause();
 }
-    
 
 @Override
-    protected void onPause() {
-        audioCheckHandler.removeCallbacks(audioCheckRunnable);
-        if (!screenOn) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
+protected void onResume() {
+    super.onResume();
+    if (webView != null) webView.onResume();
+    if (overlayWebView != null) overlayWebView.onResume();
 
-        super.onPause();
-        if (webView != null) {
-            if (!background) {
-                webView.onPause();
-            }
-        }
-        if (overlayWebView != null) overlayWebView.onPause();
+    if (background) {
+        try {
+            Intent serviceIntent = new Intent(this, MediaService.class);
+            stopService(serviceIntent);
+        } catch (Exception ignored) {}
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (webView != null) webView.onResume();
-        if (overlayWebView != null) overlayWebView.onResume();
-
-        if (background) {
-            try {
-                Intent serviceIntent = new Intent(this, MediaService.class);
-                stopService(serviceIntent);
-            } catch (Exception ignored) {}
-        }
-
-        if (!screenOn) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
-        audioCheckHandler.removeCallbacks(audioCheckRunnable);
-        audioCheckHandler.postDelayed(audioCheckRunnable, 2000);
-    }
+    clearStuckScreenKeepOn();
+    screenKeepOnHandler.removeCallbacks(screenKeepOnRunnable);
+    screenKeepOnHandler.postDelayed(screenKeepOnRunnable, 2000);
+}
 
     
 
@@ -974,23 +976,24 @@ private void clearScreenKeepOnWhenAudioStops() {
     }
 
     @Override
-    protected void onDestroy() {
-        if (webView != null) {
-            if (webView.getParent() instanceof ViewGroup) {
-                ((ViewGroup) webView.getParent()).removeView(webView);
-            }
-            webView.removeAllViews();
-            webView.destroy();
-            webView = null;
+protected void onDestroy() {
+    screenKeepOnHandler.removeCallbacks(screenKeepOnRunnable);
+
+    if (webView != null) {
+        if (webView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) webView.getParent()).removeView(webView);
         }
-        if (overlayWebView != null) {
-            if (overlayWebView.getParent() instanceof ViewGroup) {
-                ((ViewGroup) overlayWebView.getParent()).removeView(overlayWebView);
-            }
-            overlayWebView.removeAllViews();
-            overlayWebView.destroy();
-            overlayWebView = null;
-        }
-        super.onDestroy();
+        webView.removeAllViews();
+        webView.destroy();
+        webView = null;
     }
+    if (overlayWebView != null) {
+        if (overlayWebView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) overlayWebView.getParent()).removeView(overlayWebView);
+        }
+        overlayWebView.removeAllViews();
+        overlayWebView.destroy();
+        overlayWebView = null;
+    }
+    super.onDestroy();
 }
