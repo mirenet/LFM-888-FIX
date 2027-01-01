@@ -996,4 +996,5 @@ protected void onDestroy() {
         overlayWebView = null;
     }
     super.onDestroy();
+  }
 }
